@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suma y Multiplicación de Matrices (Python)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+        body {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .panel {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .input-group {
+            margin: 15px 0;
+        }
+        label {
+            display: inline-block;
+            width: 150px;
+            font-weight: bold;
+        }
+        input[type="number"] {
+            padding: 8px;
+            width: 80px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .matrices-container {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .matrix-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+        .matrix-box h3 {
+            margin-top: 0;
+            text-align: center;
+        }
+        table {
+            border-collapse: collapse;
+            margin: 10px auto;
+        }
+        td {
+            padding: 5px;
+        }
+        input.cell-input {
+            width: 60px;
+            text-align: center;
+        }
+        .result-matrix {
+            background: #d4edda;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧮 Suma y Multiplicación de Matrices (Python)</h1>
+    <p style="text-align:center; color:#666;">Las operaciones se realizan en el servidor Python</p>
+    
+    <!-- Panel de Configuración -->
+    <div class="panel">
+        <h2>1. Configurar Matrices</h2>
+        <div class="input-group">
+            <label>Filas Matriz A:</label>
+            <input type="number" id="filasA" min="1" max="5" value="2">
+            <label>Columnas Matriz A:</label>
+            <input type="number" id="columnasA" min="1" max="5" value="2">
+        </div>
+        <div class="input-group">
+            <label>Filas Matriz B:</label>
+            <input type="number" id="filasB" min="1" max="5" value="2">
+            <label>Columnas Matriz B:</label>
+            <input type="number" id="columnasB" min="1" max="5" value="2">
+        </div>
+        <button class="btn-primary" onclick="crearMatrices()">Crear Matrices</button>
+    </div>
+
+    <!-- Panel de Entrada de Datos -->
+    <div class="panel" id="panelDatos" style="display:none;">
+        <h2>2. Ingresar Valores</h2>
+        <p class="error" id="mensajeError"></p>
+        <p class="success" id="mensajeOk"></p>
+        
+        <div class="matrices-container">
+            <div class="matrix-box">
+                <h3>Matriz A</h3>
+                <div id="matrizA"></div>
+            </div>
+            <div class="matrix-box">
+                <h3>Matriz B</h3>
+                <div id="matrizB"></div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin-top: 20px;">
+            <button class="btn-success" onclick="validarYCargar()">Validar y Cargar</button>
+        </div>
+    </div>
+
+    <!-- Panel de Operaciones -->
+    <div class="panel" id="panelOperaciones" style="display:none;">
+        <h2>3. Realizar Operación (Servidor Python)</h2>
+        <div style="text-align: center;">
+            <button class="btn-success" onclick="sumarMatrices()">➕ Sumar Matrices</button>
+            <button class="btn-success" onclick="multiplicarMatrices()">✖ Multiplicar Matrices</button>
+        </div>
+    </div>
+
+    <!-- Panel de Resultado -->
+    <div class="panel" id="panelResultado" style="display:none;">
+        <h2>4. Resultado (del servidor Python)</h2>
+        <div class="matrices-container">
+            <div class="matrix-box result-matrix">
+                <h3>Matriz Resultado</h3>
+                <div id="matrizResultado"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let matrizA = [];
+        let matrizB = [];
+        let filasA, columnasA, filasB, columnasB;
+
+        // ============================================
+        // 1. CREAR LAS MATRICES EN LA INTERFAZ
+        // ============================================
+        function crearMatrices() {
+            filasA = parseInt(document.getElementById('filasA').value);
+            columnasA = parseInt(document.getElementById('columnasA').value);
+            filasB = parseInt(document.getElementById('filasB').value);
+            columnasB = parseInt(document.getElementById('columnasB').value);
+
+            if (filasA < 1 || columnasA < 1 || filasB < 1 || columnasB < 1) {
+                mostrarError('Las dimensiones deben ser mayores a 0');
+                return;
+            }
+
+            matrizA = crearTablaMatriz('matrizA', filasA, columnasA, 'A');
+            matrizB = crearTablaMatriz('matrizB', filasB, columnasB, 'B');
+
+            document.getElementById('panelDatos').style.display = 'block';
+            document.getElementById('panelOperaciones').style.display = 'none';
+            document.getElementById('panelResultado').style.display = 'none';
+            
+            mostrarOk('Matrices creadas. Ingrese los valores numéricos.');
+        }
+
+        function crearTablaMatriz(divId, filas, columnas, nombre) {
+            let html = '<table>';
+            for (let i = 0; i < filas; i++) {
+                html += '<tr>';
+                for (let j = 0; j < columnas; j++) {
+                    html += `<td><input type="number" class="cell-input" id="${nombre}_${i}_${j}" placeholder="0"></td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</table>';
+            document.getElementById(divId).innerHTML = html;
+            return null;
+        }
+
+        // ============================================
+        // 2. VALIDAR Y CARGAR LOS DATOS
+        // ============================================
+        function validarYCargar() {
+            try {
+                // Cargar Matriz A
+                matrizA = [];
+                for (let i = 0; i < filasA; i++) {
+                    let fila = [];
+                    for (let j = 0; j < columnasA; j++) {
+                        let valor = document.getElementById(`A_${i}_${j}`).value;
+                        if (valor === '') {
+                            throw new Error(`Falta valor en Matriz A posición [${i+1},${j+1}]`);
+                        }
+                        let num = parseFloat(valor);
+                        if (isNaN(num)) {
+                            throw new Error(`Valor no numérico en Matriz A posición [${i+1},${j+1}]`);
+                        }
+                        fila.push(num);
+                    }
+                    matrizA.push(fila);
+                }
+
+                // Cargar Matriz B
+                matrizB = [];
+                for (let i = 0; i < filasB; i++) {
+                    let fila = [];
+                    for (let j = 0; j < columnasB; j++) {
+                        let valor = document.getElementById(`B_${i}_${j}`).value;
+                        if (valor === '') {
+                            throw new Error(`Falta valor en Matriz B posición [${i+1},${j+1}]`);
+                        }
+                        let num = parseFloat(valor);
+                        if (isNaN(num)) {
+                            throw new Error(`Valor no numérico en Matriz B posición [${i+1},${j+1}]`);
+                        }
+                        fila.push(num);
+                    }
+                    matrizB.push(fila);
+                }
+
+                mostrarOk('Datos validados y cargados correctamente.');
+                document.getElementById('panelOperaciones').style.display = 'block';
+                document.getElementById('panelResultado').style.display = 'none';
+
+            } catch (error) {
+                mostrarError(error.message);
+            }
+        }
+
+        // ============================================
+        // 3. ENVIAR AL SERVIDOR PYTHON
+        // ============================================
+        async function operarEnServidor(operacion) {
+            mostrarOk('Enviando al servidor Python...');
+
+            try {
+                const respuesta = await fetch('/api/operacion', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        operacion: operacion,
+                        matrizA: matrizA,
+                        matrizB: matrizB
+                    })
+                });
+
+                const datos = await respuesta.json();
+
+                if (datos.success) {
+                    mostrarResultado(datos.resultado, 
+                        operacion === 'suma' ? 'Suma de Matrices (servidor Python)' : 'Multiplicación de Matrices (servidor Python)');
+                } else {
+                    mostrarError(datos.error);
+                }
+
+            } catch (error) {
+                mostrarError('Error de conexión: ' + error.message);
+            }
+        }
+
+        function sumarMatrices() {
+            operarEnServidor('suma');
+        }
+
+        function multiplicarMatrices() {
+            operarEnServidor('multiplicacion');
+        }
+
+        // ============================================
+        // FUNCIONES AUXILIARES
+        // ============================================
+        function mostrarResultado(matriz, titulo) {
+            let html = `<h4>${titulo}</h4>`;
+            html += '<table>';
+            for (let i = 0; i < matriz.length; i++) {
+                html += '<tr>';
+                for (let j = 0; j < matriz[i].length; j++) {
+                    html += `<td style="padding:10px; text-align:center;">${matriz[i][j]}</td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</table>';
+            
+            document.getElementById('matrizResultado').innerHTML = html;
+            document.getElementById('panelResultado').style.display = 'block';
+        }
+
+        function mostrarError(mensaje) {
+            document.getElementById('mensajeError').textContent = mensaje;
+            document.getElementById('mensajeOk').textContent = '';
+        }
+
+        function mostrarOk(mensaje) {
+            document.getElementById('mensajeError').textContent = '';
+            document.getElementById('mensajeOk').textContent = mensaje;
+        }
+    </script>
+</body>
+</html>
