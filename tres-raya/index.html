@@ -1,0 +1,178 @@
+
+<style>
+  h2.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .ttt-wrap{display:flex;flex-direction:column;align-items:center;gap:1rem;padding:1.5rem 0}
+  .info-line{font-size:14px;color:var(--color-text-secondary)}
+  .status{font-size:1.1em;font-weight:500;min-height:28px;color:var(--color-text-primary)}
+  .status.win{color:var(--color-text-success)}
+  .status.lose{color:var(--color-text-danger)}
+  .status.draw{color:var(--color-text-warning)}
+  .board{display:grid;grid-template-columns:repeat(3,90px);gap:8px}
+  .cell{width:90px;height:90px;font-size:2em;font-weight:500;cursor:pointer;
+    background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);
+    border-radius:var(--border-radius-md);transition:background 0.15s}
+  .cell:hover:not(:disabled){background:var(--color-background-secondary)}
+  .cell:disabled{cursor:default}
+  .cell.x{color:#534AB7}
+  .cell.o{color:#D85A30}
+  .controls{display:flex;gap:8px}
+  .stats-row{display:flex;gap:12px}
+  .stat{background:var(--color-background-secondary);border-radius:var(--border-radius-md);
+    padding:8px 16px;text-align:center;min-width:70px}
+  .stat-label{font-size:12px;color:var(--color-text-secondary)}
+  .stat-val{font-size:1.3em;font-weight:500;color:var(--color-text-primary)}
+</style>
+
+<div class="ttt-wrap">
+  <h2 class="sr-only">Juego de Tic Tac Toe contra IA entrenada con TensorFlow</h2>
+  <p class="info-line">Tú eres <strong style="color:#534AB7">X</strong> &nbsp;|&nbsp; Máquina es <strong style="color:#D85A30">O</strong></p>
+  <div class="status playing" id="status">Tu turno</div>
+  <div class="board" id="board">
+    <button class="cell" data-i="0"></button><button class="cell" data-i="1"></button><button class="cell" data-i="2"></button>
+    <button class="cell" data-i="3"></button><button class="cell" data-i="4"></button><button class="cell" data-i="5"></button>
+    <button class="cell" data-i="6"></button><button class="cell" data-i="7"></button><button class="cell" data-i="8"></button>
+  </div>
+  <div class="controls">
+    <button onclick="resetGame()">Nuevo juego</button>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-label">Victorias</div><div class="stat-val" id="wins">0</div></div>
+    <div class="stat"><div class="stat-label">Derrotas</div><div class="stat-val" id="losses">0</div></div>
+    <div class="stat"><div class="stat-label">Empates</div><div class="stat-val" id="draws">0</div></div>
+  </div>
+  <p style="font-size:12px;color:var(--color-text-secondary);max-width:360px;text-align:center" id="model-status">
+    Cargando modelo TensorFlow... (requiere <code>model/ttt_model.json</code>)
+  </p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.0.0/dist/tf.min.js"></script>
+<script>
+let model = null;
+let board = [0,0,0,0,0,0,0,0,0];
+let active = false; // false = esperando jugador, true = procesando/bloqueado
+let stats = {wins:0,losses:0,draws:0};
+
+const wins=[
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+function checkWinner(b){
+  for(const [a,c,d] of wins) if(b[a]&&b[a]===b[c]&&b[c]===b[d]) return b[a];
+  return 0;
+}
+
+function isFull(b){ return b.every(v=>v!==0); }
+
+function setStatus(txt, cls=''){
+  const el=document.getElementById('status');
+  el.textContent=txt; el.className='status '+(cls||'playing');
+}
+
+function renderBoard(){
+  document.querySelectorAll('.cell').forEach((c,i)=>{
+    const v=board[i];
+    c.textContent=v===1?'X':v===-1?'O':'';
+    c.className='cell'+(v===1?' x':v===-1?' o':'');
+    c.disabled = active || v!==0;
+  });
+}
+
+// Bloquea o desbloquea celdas vacías
+function setCellsDisabled(val){
+  document.querySelectorAll('.cell').forEach(c=>{
+    const i=parseInt(c.dataset.i);
+    c.disabled = val || board[i]!==0;
+  });
+}
+
+async function machineMove(){
+  setStatus('Máquina pensando...');
+  setCellsDisabled(true);
+  await new Promise(r=>setTimeout(r,500));
+
+  let move=-1;
+  if(model){
+    const t=tf.tensor([board],[1,9]);
+    const pred=model.predict(t);
+    const data=await pred.data();
+    t.dispose(); pred.dispose();
+    let best=-Infinity;
+    for(let i=0;i<9;i++) if(board[i]===0&&data[i]>best){best=data[i];move=i;}
+  }
+  // fallback: celda vacía al azar
+  if(move===-1){
+    const empty=board.map((v,i)=>v===0?i:-1).filter(i=>i!==-1);
+    if(empty.length) move=empty[Math.floor(Math.random()*empty.length)];
+  }
+  if(move!==-1) board[move]=-1;
+
+  renderBoard();
+  const w=checkWinner(board);
+  if(w===-1){
+    setStatus('La máquina gana!','lose');
+    stats.losses++; saveStats(); active=true; return;
+  }
+  if(isFull(board)){
+    setStatus('Empate!','draw');
+    stats.draws++; saveStats(); active=true; return;
+  }
+
+  // --- TURNO DEVUELTO AL JUGADOR ---
+  active=false;
+  setCellsDisabled(false);
+  setStatus('Tu turno');
+}
+
+async function playerMove(i){
+  if(active||board[i]!==0) return;
+  active=true;
+  board[i]=1;
+  renderBoard();
+
+  const w=checkWinner(board);
+  if(w===1){
+    setStatus('Ganaste!','win');
+    stats.wins++; saveStats(); return;
+  }
+  if(isFull(board)){
+    setStatus('Empate!','draw');
+    stats.draws++; saveStats(); return;
+  }
+
+  // Ahora la máquina juega (active sigue true hasta que termine)
+  await machineMove();
+}
+
+function resetGame(){
+  board=[0,0,0,0,0,0,0,0,0];
+  active=false;
+  setStatus('Tu turno');
+  renderBoard();
+}
+
+function saveStats(){
+  document.getElementById('wins').textContent=stats.wins;
+  document.getElementById('losses').textContent=stats.losses;
+  document.getElementById('draws').textContent=stats.draws;
+}
+
+document.querySelectorAll('.cell').forEach(c=>{
+  c.addEventListener('click',()=>playerMove(parseInt(c.dataset.i)));
+});
+
+tf.ready().then(async()=>{
+  try{
+    model=await tf.loadLayersModel('model/ttt_model.json');
+    document.getElementById('model-status').textContent='Modelo cargado correctamente.';
+    console.log('Modelo cargado:', model);
+  }catch(e){
+    document.getElementById('model-status').textContent=
+      'Modelo no encontrado — la IA usa movimientos aleatorios como fallback. Coloca ttt_model.json en /model/.';
+    model=null;
+    console.error('Error cargando el modelo:', e);
+  }
+  resetGame();
+});
+</script>
